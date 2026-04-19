@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дэлхийн тамхины замнал — Follow the Money</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%; background: #0A0E17; color: #E5E7EB;
+    font-family: 'Calibri', 'Helvetica Neue', Arial, sans-serif;
+    overflow: hidden;
+  }
+  #app { display: flex; height: 100vh; width: 100vw; }
+
+  /* ===== GLOBE AREA ===== */
+  #globe-container { flex: 1; position: relative; cursor: grab; overflow: hidden; }
+  #globe-container:active { cursor: grabbing; }
+  #globe-canvas { width: 100%; height: 100%; display: block; }
+
+  #brand-mark {
+    position: absolute; top: 24px; left: 32px;
+    font-size: 10px; letter-spacing: 3.5px;
+    color: #B91C1C; text-transform: uppercase; font-weight: 700;
+    pointer-events: none;
+  }
+  #brand-mark .sep { color: #374151; margin: 0 8px; }
+  #brand-mark .tagline { color: #6B7280; font-weight: 400; letter-spacing: 2.5px; }
+
+  #hint {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    color: #4B5563; font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    pointer-events: none; transition: opacity 1.2s; opacity: 0.8;
+  }
+  #hint.hidden { opacity: 0; }
+
+  #labels-layer {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .label {
+    position: absolute; color: #F3F4F6; font-size: 11px; font-weight: 600;
+    pointer-events: none; white-space: nowrap;
+    text-shadow: 0 0 6px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,1);
+    transform: translate(-50%, -140%);
+    transition: opacity 0.4s;
+    padding-left: 4px;
+  }
+  .label-name { display: block; letter-spacing: 0.2px; }
+  .label-detail {
+    display: block; font-size: 9px; color: #9CA3AF;
+    letter-spacing: 1.2px; text-transform: uppercase; font-weight: 500; margin-top: 1px;
+  }
+
+  /* ===== SIDEBAR ===== */
+  #sidebar {
+    width: 420px; background: #0C121C; padding: 32px 30px 26px;
+    overflow-y: auto; display: flex; flex-direction: column;
+    border-left: 1px solid #161E2B;
+    position: relative;
+  }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-thumb { background: #1F2937; }
+
+  #chapter-indicator {
+    font-size: 10px; color: #B91C1C; letter-spacing: 3.5px;
+    margin-bottom: 14px; font-weight: 700;
+  }
+
+  #chapter-title {
+    font-size: 30px; font-weight: 700; line-height: 1.15;
+    margin-bottom: 6px; color: #F3F4F6; letter-spacing: -0.5px;
+  }
+
+  #chapter-dots { display: flex; gap: 5px; margin: 18px 0 20px; }
+  .chapter-dot {
+    flex: 1; height: 2px; background: #1F2937; border-radius: 1px;
+    transition: background 0.3s;
+  }
+  .chapter-dot.visited { background: #4B5563; }
+  .chapter-dot.active { background: #B91C1C; }
+
+  #chapter-subtitle {
+    font-size: 13.5px; color: #94A3B8; margin-bottom: 22px;
+    font-style: italic; line-height: 1.55;
+  }
+
+  .stat-block {
+    border-top: 1px solid #1A2230; border-bottom: 1px solid #1A2230;
+    padding: 18px 0; margin-bottom: 22px;
+  }
+  .stat-value {
+    font-size: 38px; font-weight: 700; color: #F3F4F6;
+    line-height: 1; letter-spacing: -0.8px;
+  }
+  .stat-value.accent { color: #B91C1C; }
+  .stat-label {
+    font-size: 10px; color: #94A3B8; letter-spacing: 1.8px;
+    text-transform: uppercase; margin-top: 8px; line-height: 1.5;
+  }
+
+  #chapter-body {
+    font-size: 13.5px; line-height: 1.65; color: #CBD5E1; margin-bottom: 22px;
+  }
+  #chapter-body p { margin-bottom: 10px; }
+  #chapter-body p:last-child { margin-bottom: 0; }
+  #chapter-body strong { color: #F3F4F6; font-weight: 600; }
+  #chapter-body em { color: #FCA5A5; font-style: normal; font-weight: 600; }
+
+  .locations-header {
+    font-size: 10px; letter-spacing: 2.5px; color: #6B7280;
+    text-transform: uppercase; margin-bottom: 8px; font-weight: 700;
+  }
+  #locations-container { margin-bottom: 20px; }
+  .location-item {
+    display: flex; align-items: flex-start; padding: 6px 0; font-size: 12.5px; color: #D1D5DB;
+  }
+  .location-dot {
+    width: 7px; height: 7px; border-radius: 50%; margin-right: 10px;
+    flex-shrink: 0; margin-top: 5px;
+  }
+  .location-text { flex: 1; }
+  .location-name { font-weight: 600; color: #F3F4F6; }
+  .location-detail { color: #94A3B8; font-size: 11.5px; margin-left: 4px; }
+
+  #controls {
+    margin-top: auto; padding-top: 22px; border-top: 1px solid #1A2230;
+    display: flex; gap: 10px;
+  }
+  .nav-btn {
+    flex: 1; background: transparent; border: 1px solid #374151; color: #E5E7EB;
+    padding: 12px 14px; font-size: 12.5px; cursor: pointer; border-radius: 2px;
+    font-family: inherit; font-weight: 600; transition: all 0.2s;
+    letter-spacing: 0.8px;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: #B91C1C; color: #F3F4F6; background: #1A0E12; }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn.primary { background: #B91C1C; border-color: #B91C1C; color: white; }
+  .nav-btn.primary:hover:not(:disabled) { background: #991818; border-color: #991818; }
+
+  /* Editable fields — subtle hover hint */
+  [contenteditable="true"] {
+    outline: none;
+    transition: background 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+  }
+  [contenteditable="true"]:hover {
+    background: rgba(185, 28, 28, 0.06);
+  }
+  [contenteditable="true"]:focus {
+    background: rgba(185, 28, 28, 0.10);
+    box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.4);
+  }
+
+  #reset-edits {
+    position: absolute; top: 20px; right: 22px;
+    background: transparent; border: 1px solid #1F2937; color: #6B7280;
+    font-size: 9px; letter-spacing: 2px; padding: 5px 10px;
+    cursor: pointer; border-radius: 2px; font-family: inherit;
+    text-transform: uppercase; font-weight: 600;
+  }
+  #reset-edits:hover { border-color: #B91C1C; color: #B91C1C; }
+</style>
+</head>
+<body>
+  <div id="app">
+    <div id="globe-container">
+      <canvas id="globe-canvas"></canvas>
+      <div id="brand-mark">
+        Follow the money <span class="sep">·</span> <span class="tagline">Дэлхийн тамхины замнал</span>
+      </div>
+      <div id="labels-layer"></div>
+      <div id="hint">✋ Чирж эргүүлнэ</div>
+    </div>
+
+    <div id="sidebar">
+      <button id="reset-edits" title="Бүх засварыг дахин анхны байдалд оруулна">Засвар цэвэрлэх</button>
+      <div id="chapter-indicator">БҮЛЭГ · 0/5</div>
+      <h1 id="chapter-title">Тамхины замналыг мөрдөх нь</h1>
+      <div id="chapter-dots"></div>
+      <p id="chapter-subtitle">Хэн тарьж, хэн үйлдвэрлэж, хэн ашгийг авдаг вэ?</p>
+      <div id="stat-container"></div>
+      <div id="chapter-body"></div>
+      <div id="locations-container"></div>
+      <div id="controls">
+        <button class="nav-btn" id="prev-btn">← Өмнөх</button>
+        <button class="nav-btn primary" id="next-btn">Эхлэх →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script>
+  // ==========================================================================
+  // CONSTANTS
+  // ==========================================================================
+  const GLOBE_RADIUS = 5;
+
+  const TIER_COLORS = {
+    farming:       { hex: 0x34A856 }, // 1. Тариалан — ногоон
+    manufacturing: { hex: 0x9CA3AF }, // 2. Үйлдвэрлэл — саарал
+    consumer:      { hex: 0xF5C142 }, // 3. Хэрэглэгч/Импортлогч — шар
+    brand:         { hex: 0xE53E3E }, // 4. Брэнд/Компани — улаан (мөнгө буцаж ирэх)
+    investor:      { hex: 0x9F7AEA }, // 5. Эцсийн өмчлөгч — ягаан
+  };
+
+  // Convert lat/lng to 3D coordinates on globe surface
+  function latLngToVec3(lat, lng, radius = GLOBE_RADIUS) {
+    const phi   = (90 - lat)  * Math.PI / 180;
+    const theta = (lng + 180) * Math.PI / 180;
+    return new THREE.Vector3(
+      -radius * Math.sin(phi) * Math.cos(theta),
+       radius * Math.cos(phi),
+       radius * Math.sin(phi) * Math.sin(theta)
+    );
+  }
+
+  // ==========================================================================
+  // LOCATION DATA
+  // ==========================================================================
+  const LOCATIONS = [
+    // --- Шат 1: Тариалан (ногоон) ---
+    { id: 'brazil',    name: 'Бразил',      detail: '389кт·$2.98 тэрбум',   lat: -14,  lng: -51,   tier: 'farming' },
+    { id: 'zimbabwe',  name: 'Зимбабве',    detail: '275кт·$1.43 тэрбум',   lat: -19,  lng: 29,    tier: 'farming' },
+    { id: 'india_f',   name: 'Энэтхэг',     detail: '266кт·дэлхийн 2-р',    lat: 21,   lng: 79,    tier: 'farming' },
+    { id: 'malawi',    name: 'Малави',      detail: 'GDP-ийн ~60%',         lat: -13,  lng: 34,    tier: 'farming' },
+    { id: 'china_leaf',name: 'Юньнан',       detail: 'CNTC гол бүс',          lat: 25,   lng: 102,   tier: 'farming' },
+
+    // --- Шат 2: Үйлдвэрлэл (саарал) ---
+    { id: 'poland',      name: 'Польш',     detail: '$5.71 тэрбум экспорт',  lat: 52,   lng: 19,    tier: 'manufacturing' },
+    { id: 'germany',     name: 'Герман',    detail: '$3.39 тэрбум экспорт',  lat: 51,   lng: 10,    tier: 'manufacturing' },
+    { id: 'kazakhstan',  name: 'Казахстан', detail: 'Монгол руу $23.5 сая', lat: 48,   lng: 68,    tier: 'manufacturing' },
+    { id: 'skorea',      name: 'БНСУ',      detail: 'Монгол руу $20.8 сая', lat: 37,   lng: 127,   tier: 'manufacturing' },
+    { id: 'serbia',      name: 'Серби',     detail: 'BAT, JTI үйлдвэр',      lat: 44,   lng: 21,    tier: 'manufacturing' },
+
+    // --- Шат 3: Хэрэглэгч/Импортлогч орнууд (шар) ---
+    { id: 'russia',      name: 'ОХУ',       detail: '~22M тамхичин',         lat: 55.8, lng: 37.6,  tier: 'consumer' },
+    { id: 'japan',       name: 'Япон',      detail: '~16M тамхичин',         lat: 35.7, lng: 139.7, tier: 'consumer' },
+    { id: 'vietnam',     name: 'Вьетнам',   detail: '~15M тамхичин',         lat: 14,   lng: 108,   tier: 'consumer' },
+    { id: 'turkey',      name: 'Турк',      detail: 'Өсөн нэмэгдэж буй',     lat: 39,   lng: 35,    tier: 'consumer' },
+    { id: 'egypt',       name: 'Египет',    detail: '~12M тамхичин',         lat: 26,   lng: 30,    tier: 'consumer' },
+    { id: 'usa_c',       name: 'АНУ',       detail: '~28M тамхичин',         lat: 38.9, lng: -77,   tier: 'consumer' },
+    { id: 'germany_c',   name: 'Герман',    detail: '~20M тамхичин',         lat: 52.5, lng: 13.4,  tier: 'consumer' },
+    { id: 'bangladesh',  name: 'Бангладеш', detail: 'Хурдтай өссөөр',         lat: 23.7, lng: 90.4,  tier: 'consumer' },
+    { id: 'mongolia',    name: 'Монгол',    detail: 'Ази 2-рт — 49.9%',      lat: 47.9, lng: 106.9, tier: 'consumer' },
+    { id: 'china_c',     name: 'Хятад',     detail: '~300M тамхичин',        lat: 35,   lng: 105,   tier: 'consumer' },
+
+    // --- Шат 4: Брэнд/Компанийн төвүүд (улаан — мөнгө буцаж ирдэг) ---
+    { id: 'london',    name: 'Лондон',    detail: 'BAT · Imperial',         lat: 51.5, lng: -0.1,  tier: 'brand' },
+    { id: 'tokyo_b',   name: 'Токио',     detail: 'Japan Tobacco',           lat: 35.68,lng: 139.76,tier: 'brand' },
+    { id: 'newyork',   name: 'Нью-Йорк',  detail: 'PMI · Altria',            lat: 40.7, lng: -74,   tier: 'brand' },
+    { id: 'geneva',    name: 'Женев',     detail: 'PMI олон улс',            lat: 46.2, lng: 6.1,   tier: 'brand' },
+    { id: 'beijing_b', name: 'Бээжин',    detail: 'CNTC төв',                lat: 39.9, lng: 116.4, tier: 'brand' },
+
+    // --- Шат 5: Эцсийн өмчлөгч / Хөрөнгө оруулагчид (ягаан) ---
+    { id: 'vanguard',   name: 'АНУ (Зүүн эргийн сангууд)', detail: 'Vanguard · BlackRock · Fidelity', lat: 40.5, lng: -74.5, tier: 'investor' },
+    { id: 'london_i',   name: 'Лондон Сити',               detail: 'Капитал менежмент',               lat: 51.51, lng: -0.09, tier: 'investor' },
+    { id: 'mof_tokyo',  name: 'Токио (Сангийн яам)',       detail: 'JT-ийн 33% төрд',                 lat: 36.8, lng: 140.5, tier: 'investor' },
+    { id: 'cn_treasury',name: 'Хятадын төсөв',             detail: 'CNTC ашгийн 100%',                lat: 41.5, lng: 118,   tier: 'investor' },
+  ];
+
+  const LOC_MAP = {};
+  LOCATIONS.forEach(l => { LOC_MAP[l.id] = l; });
+
+  // ==========================================================================
+  // CHAPTER DEFINITIONS
+  // ==========================================================================
+  // Globe shows ALL tiers at once — chapters only narrate and highlight.
+  // Arcs are defined ONCE in ALL_ARCS below.
+  const CHAPTERS = [
+    {
+      activeTier: null,
+      indicator: 'OVERTURE · FOLLOW THE MONEY',
+      title: 'Тамхины замналыг мөрдөх нь',
+      subtitle: 'Тамхи нэг зүгт урсдаг, мөнгө эсрэг зүгт буцдаг. Дэлхий дээр таван шатлал.',
+      stat: { value: '$988Б', label: '2025 оны дэлхийн тамхины зах зээл' },
+      body: `<p>Дэлхий дээр <strong>1.3 тэрбум</strong> тамхичин байдаг. Тэдгээрийн <strong>80% нь бага, дунд орлоготой орны иргэд</strong>.</p>
+             <p>Гэвч тэдний төлсөн мөнгө бараг бүхэлдээ <em>хэд хэдэн баян орны</em> корпорациуд болон хөрөнгө оруулагчдад хуримтлагддаг.</p>
+             <p>Дэлхий дээр өнгөт бөмбөгүүд: <span style="color:#34A856">ногоон — тариалан</span>, <span style="color:#9CA3AF">саарал — үйлдвэр</span>, <span style="color:#F5C142">шар — хэрэглэгч</span>, <span style="color:#E53E3E">улаан — брэнд</span>, <span style="color:#9F7AEA">ягаан — эцсийн өмчлөгч</span>.</p>`,
+    },
+
+    {
+      activeTier: 'farming',
+      indicator: 'ШАТ 1 · ТАРИАЛАН',
+      title: '🌱  Түүхий навчны гарал үүсэл',
+      subtitle: 'Өмнөд хагасын тариаланчид бага үнээр түүхий навч үйлдвэрлэдэг.',
+      stat: { value: '60%+', label: 'Дэлхийн навчны 60%+ Хятад · Бразил · Энэтхэгээс' },
+      body: `<p>Дэлхийн ~100 оронд тамхи ургадаг боловч <strong>7 орон</strong> (Хятад, Энэтхэг, Бразил, АНУ, Турк, Зимбабве, Малави) нийт үйлдвэрлэлийн <strong>80%</strong>-ийг бүрдүүлдэг.</p>
+             <p>Тариаланчид кило навчийг <em>$2–7</em>-оор зардаг. Эцсийн хэрэглэгчийн үнийн дүнгээс ердөө ~5%.</p>
+             <p>Малавид тамхи <strong>GDP-ийн 60%</strong>-ийг, Зимбабведээ экспортын гол эх үүсвэрийг бүрдүүлдэг.</p>`,
+    },
+
+    {
+      activeTier: 'manufacturing',
+      indicator: 'ШАТ 2 · ҮЙЛДВЭРЛЭЛ',
+      title: '🏭  Боловсруулах төвүүд',
+      subtitle: 'Навч нь Европ, Ази руу урсан очиж сигарет болдог.',
+      stat: { value: '$52Б', label: '2024 оны дэлхийн тамхины экспортын нийт дүн' },
+      body: `<p>Боловсруулсан сигарет үйлдвэрлэлийн хамгийн том экспортлогчид: <strong>Польш ($5.7Б)</strong>, <strong>Герман ($3.4Б)</strong>, Энэтхэг, Бразил, Итали.</p>
+             <p>Эдгээр үйлдвэрүүдийн ихэнх нь <em>Big Five-ийн охин компани эсвэл гэрээт үйлдвэрлэгч</em>. Ажилладаг хүмүүс тэндхийн, гэхдээ брэнд, технологи, ашгийн төлөвлөлт аль хэдийн гадаадынх.</p>
+             <p>Монгол руу орж ирж буй дийлэнх тамхи <strong>Казахстан, БНСУ</strong>-аас ирдэг — эдгээр нь Big Five-ийн бүс нутгийн үйлдвэрүүд.</p>`,
+    },
+
+    {
+      activeTier: 'consumer',
+      indicator: 'ШАТ 3 · ХЭРЭГЛЭГЧ',
+      title: '🚬  Импортлогч / Хэрэглэгч орнууд',
+      subtitle: 'Тамхи эцсийн хэрэглэгч рүү очиж, мөнгө эргэж эхэлдэг.',
+      stat: { value: '1.3Б', label: 'Дэлхий дээрх тамхичдын тоо' },
+      body: `<p>Тамхины 80% нь бага, дунд орлоготой орнуудад хэрэглэгддэг. <strong>Хятад</strong> дангаараа ~300 сая тамхичинтэй — дэлхийн бараг тал.</p>
+             <p>Бусад том зах зээлүүд: Индонез, Энэтхэг, Вьетнам, ОХУ, Бангладеш, Турк, Египет.</p>
+             <p><strong>Монгол</strong> — 15-аас дээш насны эрэгтэйчүүдийн 49.9% тамхи татдаг, Ази тивд 2-рт ордог. Жилд $84 саяын тамхи импортлодог. <em>Эндээс л мөнгө баруун, зүүн зүгийн брэндүүд рүү урсаж эхэлдэг.</em></p>`,
+    },
+
+    {
+      activeTier: 'brand',
+      indicator: 'ШАТ 4 · БРЭНД',
+      title: '🏢  Мөнгө брэндүүд рүү буцах нь',
+      subtitle: 'Хэрэглэгчдийн төлсөн мөнгө цөөхөн хотын корпорацид цуглардаг.',
+      stat: { value: '85%+', label: 'Big Five-ийн дэлхийн бэлэн тамхинд эзлэх хувь' },
+      body: `<p>Навч тарьсан, үйлдвэр ажиллуулсан ч <strong>брэнд</strong> (Marlboro, Winston, Dunhill, Davidoff) болон тэдгээрийн IP-г <em>цөөхөн хотын цөөхөн корпорац</em> эзэмшдэг.</p>
+             <p><strong>Лондон:</strong> BAT, Imperial Brands &nbsp;·&nbsp; <strong>Токио:</strong> Japan Tobacco &nbsp;·&nbsp; <strong>Нью-Йорк / Женев:</strong> PMI, Altria</p>
+             <p>90 оронд шинжилгээ хийхэд <strong>77-д нь</strong> эдгээр 5 компанийн нэг нь давамгайлдаг байв. <strong>Бээжин</strong> дээрх CNTC бол онцгой тохиолдол — дэлхийн өрсөлдөгч биш, дотоодын монополь.</p>`,
+    },
+
+    {
+      activeTier: 'investor',
+      indicator: 'ШАТ 5 · ЭЦСИЙН ӨМЧЛӨГЧ',
+      title: '💰  Хөрөнгө оруулагчид — эцсийн хүлээн авагчид',
+      subtitle: 'Ногдол ашиг нь зөвхөн цөөн улсын байгууллагын эзэмшигчдэд хүрдэг.',
+      stat: { value: '83%', label: 'PMI-ийн хувьцааг байгууллагын хөрөнгө оруулагчид эзэмшдэг' },
+      body: `<p>Корпорацийн ашгийн ихэнхийг хувьцаа эзэмшигчид <em>ногдол ашиг</em>-аар авдаг:</p>
+             <p><strong>АНУ-ын зүүн эрэг:</strong> Vanguard, BlackRock, State Street, Fidelity<br>
+                <strong>Лондон Сити:</strong> капитал менежментүүд<br>
+                <strong>Японы Сангийн яам:</strong> JT-ийн <em>33.3%</em>-ийг хуулиар эзэмшдэг<br>
+                <strong>Хятадын төр:</strong> CNTC-ийн ашгийн 100% (улсын төсвийн ~7%)</p>
+             <p>Өөрөөр хэлбэл, баялгийн <strong>эцсийн хүлээн авагчид</strong> нь АНУ, Британи, Япон, Хятад дахь институцүүд юм.</p>`,
+    },
+  ];
+
+  // ARROWS — Draw ALL of these once at startup. Each is colored by destination tier.
+  // Tobacco flows 1→2→3, money flows 3→4→5.
+  const ALL_ARCS = [
+    // 1→2: Leaf to factory (colored gray = manufacturing)
+    ['brazil','poland','manufacturing'],
+    ['brazil','germany','manufacturing'],
+    ['zimbabwe','germany','manufacturing'],
+    ['india_f','serbia','manufacturing'],
+    ['malawi','germany','manufacturing'],
+
+    // 2→3: Factory to consumer (colored yellow = consumer)
+    ['poland','russia','consumer'],
+    ['germany','germany_c','consumer'],
+    ['kazakhstan','mongolia','consumer'],
+    ['skorea','mongolia','consumer'],
+    ['serbia','turkey','consumer'],
+    ['serbia','egypt','consumer'],
+    ['poland','usa_c','consumer'],
+    ['serbia','vietnam','consumer'],
+    ['germany','bangladesh','consumer'],
+    ['germany','japan','consumer'],
+
+    // 3→4: Consumer money back to brand HQ (colored red = brand)
+    ['russia','london','brand'],
+    ['germany_c','london','brand'],
+    ['japan','tokyo_b','brand'],
+    ['vietnam','tokyo_b','brand'],
+    ['usa_c','newyork','brand'],
+    ['turkey','geneva','brand'],
+    ['egypt','geneva','brand'],
+    ['bangladesh','london','brand'],
+    ['mongolia','tokyo_b','brand'],
+    ['mongolia','geneva','brand'],
+    ['china_c','beijing_b','brand'],
+
+    // 4→5: Brand profits to shareholders (colored purple = investor)
+    ['newyork','vanguard','investor'],
+    ['london','london_i','investor'],
+    ['tokyo_b','mof_tokyo','investor'],
+    ['geneva','vanguard','investor'],
+    ['beijing_b','cn_treasury','investor'],
+  ];
+
+  // ==========================================================================
+  // THREE.JS SETUP
+  // ==========================================================================
+  const canvas = document.getElementById('globe-canvas');
+  const globeContainer = document.getElementById('globe-container');
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0A0E17);
+
+  const camera = new THREE.PerspectiveCamera(
+    45, globeContainer.clientWidth / globeContainer.clientHeight, 0.1, 1000
+  );
+  camera.position.set(0, 0, 14);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(globeContainer.clientWidth, globeContainer.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  // Pivot for rotation (so we can rotate WORLD without touching camera)
+  const globePivot = new THREE.Group();
+  scene.add(globePivot);
+
+  // ===== GLOBE SPHERE =====
+  const globeGeom = new THREE.SphereGeometry(GLOBE_RADIUS, 64, 64);
+  const globeMat = new THREE.MeshPhongMaterial({
+    color: 0x0F1A2B,
+    emissive: 0x0A1220,
+    specular: 0x222831,
+    shininess: 10,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const globe = new THREE.Mesh(globeGeom, globeMat);
+  globePivot.add(globe);
+
+  // ===== WIREFRAME GRID (lat/lng lines) =====
+  const gridMat = new THREE.LineBasicMaterial({ color: 0x1E293B, transparent: true, opacity: 0.4 });
+
+  // Latitude lines
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const points = [];
+    for (let lng = 0; lng <= 360; lng += 4) {
+      points.push(latLngToVec3(lat, lng, GLOBE_RADIUS + 0.01));
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(points);
+    globePivot.add(new THREE.Line(g, gridMat));
+  }
+  // Longitude lines
+  for (let lng = 0; lng < 360; lng += 30) {
+    const points = [];
+    for (let lat = -90; lat <= 90; lat += 4) {
+      points.push(latLngToVec3(lat, lng, GLOBE_RADIUS + 0.01));
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(points);
+    globePivot.add(new THREE.Line(g, gridMat));
+  }
+
+  // ===== COUNTRY BORDERS + CONTINENT COLORING =====
+  const borderMat = new THREE.LineBasicMaterial({
+    color: 0x4A6885, transparent: true, opacity: 0.9
+  });
+
+  // Map country ISO numeric codes → continent for fill coloring
+  // (110m world-atlas uses ISO 3166-1 numeric in feature.id)
+  // Rough grouping — enough for visual continent distinction
+  const CONTINENT_BY_CODE = {
+    // Africa (green-brown)
+    '012':'AF','024':'AF','072':'AF','086':'AF','108':'AF','120':'AF','132':'AF','140':'AF',
+    '148':'AF','174':'AF','178':'AF','180':'AF','204':'AF','226':'AF','231':'AF','232':'AF',
+    '262':'AF','266':'AF','270':'AF','288':'AF','324':'AF','384':'AF','404':'AF','426':'AF',
+    '430':'AF','434':'AF','450':'AF','454':'AF','466':'AF','478':'AF','480':'AF','504':'AF',
+    '508':'AF','516':'AF','562':'AF','566':'AF','624':'AF','646':'AF','678':'AF','686':'AF',
+    '690':'AF','694':'AF','706':'AF','710':'AF','716':'AF','728':'AF','729':'AF','732':'AF',
+    '748':'AF','768':'AF','788':'AF','800':'AF','818':'AF','834':'AF','854':'AF','894':'AF',
+    // Europe (purple-slate)
+    '008':'EU','020':'EU','040':'EU','056':'EU','070':'EU','100':'EU','112':'EU','191':'EU',
+    '196':'EU','203':'EU','208':'EU','233':'EU','234':'EU','246':'EU','250':'EU','276':'EU',
+    '292':'EU','300':'EU','336':'EU','348':'EU','352':'EU','372':'EU','380':'EU','428':'EU',
+    '438':'EU','440':'EU','442':'EU','470':'EU','492':'EU','498':'EU','499':'EU','528':'EU',
+    '578':'EU','616':'EU','620':'EU','642':'EU','643':'EU','674':'EU','688':'EU','703':'EU',
+    '705':'EU','724':'EU','752':'EU','756':'EU','804':'EU','807':'EU','826':'EU','831':'EU',
+    // Asia (warm brown)
+    '004':'AS','031':'AS','048':'AS','050':'AS','051':'AS','064':'AS','096':'AS','104':'AS',
+    '116':'AS','144':'AS','156':'AS','158':'AS','196':'AS','268':'AS','275':'AS','344':'AS',
+    '356':'AS','360':'AS','364':'AS','368':'AS','376':'AS','392':'AS','398':'AS','400':'AS',
+    '408':'AS','410':'AS','414':'AS','417':'AS','418':'AS','422':'AS','446':'AS','458':'AS',
+    '462':'AS','496':'AS','512':'AS','524':'AS','586':'AS','608':'AS','626':'AS','634':'AS',
+    '682':'AS','702':'AS','704':'AS','760':'AS','762':'AS','764':'AS','784':'AS','792':'AS',
+    '795':'AS','860':'AS','887':'AS',
+    // North America (teal-blue)
+    '028':'NA','044':'NA','052':'NA','084':'NA','124':'NA','136':'NA','188':'NA','192':'NA',
+    '212':'NA','214':'NA','222':'NA','308':'NA','312':'NA','320':'NA','332':'NA','340':'NA',
+    '388':'NA','484':'NA','500':'NA','558':'NA','591':'NA','630':'NA','662':'NA','840':'NA',
+    // South America (teal-green)
+    '032':'SA','068':'SA','076':'SA','152':'SA','170':'SA','218':'SA','238':'SA','254':'SA',
+    '328':'SA','600':'SA','604':'SA','740':'SA','858':'SA','862':'SA',
+    // Oceania (dusty blue)
+    '036':'OC','090':'OC','184':'OC','242':'OC','258':'OC','296':'OC','520':'OC','540':'OC',
+    '548':'OC','554':'OC','570':'OC','580':'OC','585':'OC','598':'OC','612':'OC','772':'OC',
+    '776':'OC','798':'OC','876':'OC','882':'OC',
+  };
+
+  const CONTINENT_FILL = {
+    'AF': 0x2A2418, // warm brown - Africa
+    'EU': 0x1E2238, // deep indigo - Europe
+    'AS': 0x2D1F22, // reddish brown - Asia
+    'NA': 0x142730, // teal-navy - N. America
+    'SA': 0x153028, // deep teal-green - S. America
+    'OC': 0x1A2638, // dusty blue - Oceania
+    'default': 0x141B26,
+  };
+
+  function drawCountries(geojson) {
+    const R = GLOBE_RADIUS + 0.008;
+    const R_BORDER = GLOBE_RADIUS + 0.022;
+
+    geojson.features.forEach(feature => {
+      const geom = feature.geometry;
+      if (!geom) return;
+      const id = String(feature.id || '').padStart(3, '0');
+      const continent = CONTINENT_BY_CODE[id] || 'default';
+      const fillColor = CONTINENT_FILL[continent];
+
+      const polygons = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+      polygons.forEach(polygon => {
+        polygon.forEach((ring, ringIdx) => {
+          if (ringIdx > 0) return; // skip holes for simplicity
+
+          // --- Filled polygon (continent tint) ---
+          // Subdivide the ring first to follow curvature
+          const smoothRing = [];
+          for (let i = 0; i < ring.length - 1; i++) {
+            const [lng1, lat1] = ring[i];
+            const [lng2, lat2] = ring[i + 1];
+            smoothRing.push([lng1, lat1]);
+            const segs = 3;
+            for (let s = 1; s < segs; s++) {
+              const t = s / segs;
+              smoothRing.push([lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t]);
+            }
+          }
+
+          // Build fill as a fan of triangles from the centroid
+          const cx = smoothRing.reduce((a, p) => a + p[0], 0) / smoothRing.length;
+          const cy = smoothRing.reduce((a, p) => a + p[1], 0) / smoothRing.length;
+          const centerV = latLngToVec3(cy, cx, R);
+
+          const positions = [];
+          for (let i = 0; i < smoothRing.length; i++) {
+            const [lng1, lat1] = smoothRing[i];
+            const [lng2, lat2] = smoothRing[(i + 1) % smoothRing.length];
+            const v1 = latLngToVec3(lat1, lng1, R);
+            const v2 = latLngToVec3(lat2, lng2, R);
+            positions.push(centerV.x, centerV.y, centerV.z);
+            positions.push(v1.x, v1.y, v1.z);
+            positions.push(v2.x, v2.y, v2.z);
+          }
+          const fillGeom = new THREE.BufferGeometry();
+          fillGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          fillGeom.computeVertexNormals();
+          const fillMat = new THREE.MeshBasicMaterial({
+            color: fillColor, side: THREE.DoubleSide,
+            transparent: true, opacity: 0.95,
+          });
+          globePivot.add(new THREE.Mesh(fillGeom, fillMat));
+
+          // --- Border line ---
+          const borderPts = [];
+          for (let i = 0; i < ring.length - 1; i++) {
+            const a = latLngToVec3(ring[i][1], ring[i][0], R_BORDER);
+            const b = latLngToVec3(ring[i + 1][1], ring[i + 1][0], R_BORDER);
+            borderPts.push(a);
+            const steps = Math.max(1, Math.floor(a.distanceTo(b) / 0.15));
+            for (let s = 1; s < steps; s++) {
+              const t = s / steps;
+              const p = new THREE.Vector3().lerpVectors(a, b, t).setLength(R_BORDER);
+              borderPts.push(p);
+            }
+          }
+          borderPts.push(latLngToVec3(
+            ring[ring.length - 1][1], ring[ring.length - 1][0], R_BORDER
+          ));
+          const lineGeom = new THREE.BufferGeometry().setFromPoints(borderPts);
+          globePivot.add(new THREE.Line(lineGeom, borderMat));
+        });
+      });
+    });
+  }
+
+  // Load countries (TopoJSON → GeoJSON). Small file (~100KB).
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+    .then(r => r.json())
+    .then(topo => {
+      const geo = topojson.feature(topo, topo.objects.countries);
+      drawCountries(geo);
+    })
+    .catch(err => console.warn('Country borders failed to load:', err));
+
+  // ===== ATMOSPHERIC GLOW =====
+  const atmosphereGeom = new THREE.SphereGeometry(GLOBE_RADIUS * 1.08, 64, 64);
+  const atmosphereMat = new THREE.ShaderMaterial({
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main() {
+        float intensity = pow(0.55 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.2);
+        gl_FragColor = vec4(0.72, 0.11, 0.11, 1.0) * intensity * 0.55;
+      }
+    `,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    transparent: true,
+  });
+  scene.add(new THREE.Mesh(atmosphereGeom, atmosphereMat));
+
+  // ===== LIGHTING =====
+  scene.add(new THREE.AmbientLight(0x404858, 1.0));
+  const dirLight = new THREE.DirectionalLight(0xFFE9D4, 0.8);
+  dirLight.position.set(8, 5, 10);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0xB91C1C, 0.35);
+  rimLight.position.set(-8, -3, -8);
+  scene.add(rimLight);
+
+  // ==========================================================================
+  // MARKERS, ARCS, LABELS
+  // ==========================================================================
+  const markersGroup = new THREE.Group();
+  const arcsGroup = new THREE.Group();
+  globePivot.add(markersGroup);
+  globePivot.add(arcsGroup);
+
+  const labelsLayer = document.getElementById('labels-layer');
+  const activeLabels = []; // { loc, el, worldPos }
+
+  function colorForTier(tier) { return TIER_COLORS[tier] || TIER_COLORS.consumer; }
+
+  function createMarker(loc) {
+    const tier = loc.tier;
+    const c = colorForTier(tier);
+    const pos = latLngToVec3(loc.lat, loc.lng, GLOBE_RADIUS + 0.03);
+
+    // Outer halo (bigger, softer)
+    const haloGeom = new THREE.SphereGeometry(0.12, 16, 16);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: c.hex, transparent: true, opacity: 0.22
+    });
+    const halo = new THREE.Mesh(haloGeom, haloMat);
+    halo.position.copy(pos);
+
+    // Inner dot
+    const dotGeom = new THREE.SphereGeometry(0.06, 12, 12);
+    const dotMat = new THREE.MeshBasicMaterial({ color: c.hex, transparent: true });
+    const dot = new THREE.Mesh(dotGeom, dotMat);
+    dot.position.copy(pos);
+
+    // Pulse ring lying flat on the surface
+    const ringGeom = new THREE.RingGeometry(0.10, 0.14, 24);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: c.hex, transparent: true, opacity: 0.65, side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(ringGeom, ringMat);
+    ring.position.copy(pos);
+    ring.lookAt(new THREE.Vector3(0,0,0));
+
+    const group = new THREE.Group();
+    group.add(halo); group.add(dot); group.add(ring);
+    group.userData = { loc, tier, halo, dot, ring, phase: Math.random() * Math.PI * 2, isActive: true };
+    return group;
+  }
+
+  // Create a curved ARROW between two surface points (static, with arrowhead at end)
+  function createArrow(fromLoc, toLoc, color) {
+    const a = latLngToVec3(fromLoc.lat, fromLoc.lng, GLOBE_RADIUS + 0.05);
+    const b = latLngToVec3(toLoc.lat, toLoc.lng, GLOBE_RADIUS + 0.05);
+
+    const distance = a.distanceTo(b);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const midLen = mid.length();
+    mid.normalize();
+    mid.multiplyScalar(midLen + distance * 0.45 + 0.3);
+
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+
+    // Stop line a bit before endpoint so arrowhead has room
+    const tipProgress = 0.96;
+    const points = curve.getPoints(60).slice(0, Math.floor(60 * tipProgress) + 1);
+    const lineGeom = new THREE.BufferGeometry().setFromPoints(points);
+    const lineMat = new THREE.LineBasicMaterial({
+      color, transparent: true, opacity: 0.85,
+    });
+    const line = new THREE.Line(lineGeom, lineMat);
+
+    // Arrowhead (cone) at the endpoint, oriented along the tangent
+    const tangentEnd = curve.getTangent(1.0).normalize();
+    const headPos = curve.getPoint(tipProgress);
+    const coneGeom = new THREE.ConeGeometry(0.08, 0.22, 10);
+    const coneMat = new THREE.MeshBasicMaterial({ color });
+    const cone = new THREE.Mesh(coneGeom, coneMat);
+    cone.position.copy(headPos);
+    // Cone's default axis is +Y; rotate to tangent direction
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangentEnd);
+
+    const group = new THREE.Group();
+    group.add(line);
+    group.add(cone);
+    group.userData = {
+      line, cone, lineMat, coneMat,
+      baseLineOpacity: 0.85, color
+    };
+    return group;
+  }
+
+  // ==========================================================================
+  // DOM RENDERING (sidebar)
+  // ==========================================================================
+  const els = {
+    indicator: document.getElementById('chapter-indicator'),
+    title: document.getElementById('chapter-title'),
+    subtitle: document.getElementById('chapter-subtitle'),
+    body: document.getElementById('chapter-body'),
+    stat: document.getElementById('stat-container'),
+    locations: document.getElementById('locations-container'),
+    dots: document.getElementById('chapter-dots'),
+    prev: document.getElementById('prev-btn'),
+    next: document.getElementById('next-btn'),
+    hint: document.getElementById('hint'),
+  };
+
+  function buildDots() {
+    els.dots.innerHTML = '';
+    for (let i = 1; i < CHAPTERS.length; i++) {
+      const d = document.createElement('div');
+      d.className = 'chapter-dot';
+      els.dots.appendChild(d);
+    }
+  }
+  buildDots();
+
+  function updateDots(current) {
+    const dots = els.dots.querySelectorAll('.chapter-dot');
+    dots.forEach((d, i) => {
+      const chapterNum = i + 1; // dots represent chapters 1..5
+      d.classList.remove('active', 'visited');
+      if (chapterNum < current) d.classList.add('visited');
+      else if (chapterNum === current) d.classList.add('active');
+    });
+  }
+
+  // LocalStorage: save user edits so they persist across reloads
+  const STORAGE_KEY = 'tobacco_globe_edits_v1';
+  function loadEdits() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch { return {}; }
+  }
+  function saveEdit(chapterIdx, field, value) {
+    const edits = loadEdits();
+    if (!edits[chapterIdx]) edits[chapterIdx] = {};
+    edits[chapterIdx][field] = value;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(edits)); } catch {}
+  }
+  function getEdit(chapterIdx, field, fallback) {
+    const edits = loadEdits();
+    return edits[chapterIdx] && edits[chapterIdx][field] !== undefined
+      ? edits[chapterIdx][field] : fallback;
+  }
+
+  function renderSidebar(ch, index) {
+    els.indicator.textContent  = getEdit(index, 'indicator', ch.indicator);
+    els.title.textContent      = getEdit(index, 'title', ch.title);
+    els.subtitle.textContent   = getEdit(index, 'subtitle', ch.subtitle);
+    els.body.innerHTML         = getEdit(index, 'body', ch.body);
+
+    // Stat
+    if (ch.stat) {
+      const accentClass = index === 0 ? 'accent' : '';
+      const statValue = getEdit(index, 'stat_value', ch.stat.value);
+      const statLabel = getEdit(index, 'stat_label', ch.stat.label);
+      els.stat.innerHTML = `
+        <div class="stat-block">
+          <div class="stat-value ${accentClass}" contenteditable="true" data-field="stat_value">${statValue}</div>
+          <div class="stat-label" contenteditable="true" data-field="stat_label">${statLabel}</div>
+        </div>`;
+      // Attach save handlers to the new stat elements
+      els.stat.querySelectorAll('[contenteditable]').forEach(el => {
+        el.addEventListener('blur', () => {
+          saveEdit(index, el.dataset.field, el.innerHTML.trim());
+        });
+      });
+    } else {
+      els.stat.innerHTML = '';
+    }
+
+    els.locations.innerHTML = '';
+
+    els.prev.disabled = index === 0;
+    if (index === 0) els.next.textContent = 'Эхлэх →';
+    else if (index === CHAPTERS.length - 1) els.next.textContent = 'Дахин эхнээс ↺';
+    else els.next.textContent = 'Дараагийн →';
+
+    updateDots(index);
+  }
+
+  // Attach contenteditable save handlers to FIXED sidebar elements (once)
+  ['indicator','title','subtitle','body'].forEach(field => {
+    const el = els[field];
+    el.setAttribute('contenteditable', 'true');
+    el.addEventListener('blur', () => {
+      saveEdit(currentChapter, field, field === 'body' ? el.innerHTML : el.textContent);
+    });
+  });
+
+  // ==========================================================================
+  // CHAPTER TRANSITIONS (globe is UNIFIED — only narration + highlight change)
+  // ==========================================================================
+  let currentChapter = 0;
+
+  // Update marker/arc opacity based on active tier.
+  // When a tier is active, we keep BOTH the active-tier nodes AND the source
+  // nodes of arrows flowing INTO that tier visible — so users can see
+  // "from where" the flow originates.
+  function highlightTier(activeTier) {
+    // Collect IDs of source nodes that feed INTO the active tier
+    const sourceIds = new Set();
+    if (activeTier) {
+      ALL_ARCS.forEach(([fromId, toId, destTier]) => {
+        if (destTier === activeTier) sourceIds.add(fromId);
+      });
+    }
+
+    markersGroup.children.forEach(m => {
+      const d = m.userData;
+      if (!d) return;
+      const isDest   = activeTier === null || d.tier === activeTier;
+      const isSource = activeTier !== null && sourceIds.has(d.loc.id);
+      const isActive = isDest || isSource;
+
+      // Destination nodes get full emphasis (pulse rings, bright halo)
+      // Source nodes stay visible but without pulsing
+      if (d.halo) d.halo.material.opacity = isDest ? 0.30 : (isSource ? 0.22 : 0.10);
+      if (d.dot)  d.dot.material.opacity  = isDest ? 1.0  : (isSource ? 0.85 : 0.55);
+      if (d.ring) d.ring.visible = isDest;
+      d.isActive = isActive;
+      d.isDest   = isDest;
+    });
+
+    arcsGroup.children.forEach(arc => {
+      const d = arc.userData;
+      if (!d) return;
+      const isActive = activeTier === null || d.destTier === activeTier;
+      d.lineMat.opacity = isActive ? 0.85 : 0.10;
+      d.coneMat.opacity = isActive ? 1.0 : 0.15;
+      d.coneMat.transparent = true;
+    });
+
+    // Labels: show for active (destination + source) nodes only
+    activeLabels.forEach(lbl => {
+      const isDest   = activeTier === null || lbl.tier === activeTier;
+      const isSource = activeTier !== null && sourceIds.has(lbl.id);
+      lbl.isActive = isDest || isSource;
+      lbl.isDest   = isDest;
+    });
+  }
+
+  function setChapter(index) {
+    currentChapter = index;
+    const ch = CHAPTERS[index];
+    highlightTier(ch.activeTier);
+    autoOrientToChapter(index);
+    renderSidebar(ch, index);
+  }
+
+  // Smoothly rotate globe toward an appropriate longitude for the active tier
+  let targetRotationY = 0;
+  let targetRotationX = 0;
+  function autoOrientToChapter(index) {
+    const ch = CHAPTERS[index];
+    // For each tier, hand-pick a focal point to show relevant clusters
+    const focalByTier = {
+      farming:       { lat: 0,   lng: 20 },   // Africa + South America visible
+      manufacturing: { lat: 35,  lng: 40 },   // Europe + Central Asia
+      consumer:      { lat: 30,  lng: 80 },   // Asia (Mongolia, India, China)
+      brand:         { lat: 40,  lng: 0 },    // Europe + North Atlantic
+      investor:      { lat: 40,  lng: -40 },  // Atlantic — US east coast + UK
+    };
+    if (!ch.activeTier) { targetRotationY = 0; targetRotationX = 0; return; }
+    const f = focalByTier[ch.activeTier];
+    targetRotationY = -(f.lng) * Math.PI / 180 - Math.PI;
+    targetRotationX = f.lat * Math.PI / 180 * 0.35;
+  }
+
+  // ==========================================================================
+  // LABEL POSITIONING (project 3D → screen)
+  // ==========================================================================
+  const tmpVec = new THREE.Vector3();
+  function updateLabels() {
+    const w = globeContainer.clientWidth;
+    const h = globeContainer.clientHeight;
+    activeLabels.forEach(lbl => {
+      // Hide labels for inactive tiers entirely (keeps scene readable)
+      if (!lbl.isActive) { lbl.el.style.opacity = '0'; return; }
+
+      tmpVec.copy(lbl.pos3d);
+      // Apply globe rotation to the local position
+      tmpVec.applyQuaternion(globePivot.quaternion);
+      // World space projection
+      tmpVec.project(camera);
+
+      // Visibility: is the point facing the camera?
+      const worldPos = lbl.pos3d.clone().applyQuaternion(globePivot.quaternion);
+      const camToPoint = worldPos.clone().sub(camera.position);
+      const camToCenter = new THREE.Vector3().sub(camera.position);
+      const onNearSide = camToPoint.length() < camToCenter.length();
+
+      if (tmpVec.z > 1 || !onNearSide) {
+        lbl.el.style.opacity = '0';
+        return;
+      }
+
+      const x = (tmpVec.x * 0.5 + 0.5) * w;
+      const y = (-tmpVec.y * 0.5 + 0.5) * h;
+      lbl.el.style.left = x + 'px';
+      lbl.el.style.top = y + 'px';
+      // Destination labels are fully opaque; source-only labels are slightly muted
+      lbl.el.style.opacity = lbl.isDest ? '1' : '0.6';
+    });
+  }
+
+  // ==========================================================================
+  // MOUSE / TOUCH ROTATION
+  // ==========================================================================
+  let isDragging = false;
+  let lastX = 0, lastY = 0;
+  let velocityY = 0, velocityX = 0;
+  let autoRotateEnabled = true;
+
+  function onPointerDown(e) {
+    isDragging = true;
+    autoRotateEnabled = false;
+    const p = e.touches ? e.touches[0] : e;
+    lastX = p.clientX; lastY = p.clientY;
+    velocityY = 0; velocityX = 0;
+    els.hint.classList.add('hidden');
+  }
+  function onPointerMove(e) {
+    if (!isDragging) return;
+    const p = e.touches ? e.touches[0] : e;
+    const dx = p.clientX - lastX;
+    const dy = p.clientY - lastY;
+    lastX = p.clientX; lastY = p.clientY;
+    velocityY = dx * 0.005;
+    velocityX = dy * 0.005;
+    targetRotationY += velocityY;
+    targetRotationX += velocityX;
+    targetRotationX = Math.max(-Math.PI/2.2, Math.min(Math.PI/2.2, targetRotationX));
+  }
+  function onPointerUp() { isDragging = false; }
+
+  globeContainer.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  globeContainer.addEventListener('touchstart', onPointerDown, { passive: true });
+  window.addEventListener('touchmove', onPointerMove, { passive: true });
+  window.addEventListener('touchend', onPointerUp);
+
+  // ==========================================================================
+  // ANIMATION LOOP
+  // ==========================================================================
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    const t = clock.getElapsedTime();
+
+    // Smooth rotation toward target
+    if (autoRotateEnabled) {
+      targetRotationY += 0.0008;
+    }
+    // Apply with damping for smoothness
+    const currentY = globePivot.rotation.y;
+    const currentX = globePivot.rotation.x;
+    globePivot.rotation.y = currentY + (targetRotationY - currentY) * 0.06;
+    globePivot.rotation.x = currentX + (targetRotationX - currentX) * 0.06;
+
+    // Inertia decay (when not dragging)
+    if (!isDragging) {
+      velocityY *= 0.92;
+      velocityX *= 0.92;
+      if (Math.abs(velocityY) > 0.0005) targetRotationY += velocityY;
+      if (Math.abs(velocityX) > 0.0005) targetRotationX += velocityX;
+    }
+
+    // Animate markers: pulse halos and rings — ONLY for active tier
+    markersGroup.children.forEach(m => {
+      const d = m.userData;
+      if (!d || !d.isActive) return;
+      d.phase += dt * 2.2;
+      const pulse = 0.7 + 0.3 * Math.sin(d.phase);
+      if (d.halo) {
+        d.halo.scale.setScalar(0.8 + 0.5 * pulse);
+        d.halo.material.opacity = 0.10 + 0.22 * pulse;
+      }
+      if (d.ring && d.ring.visible) {
+        const ringPulse = (d.phase % 2) / 2; // 0..1
+        d.ring.scale.setScalar(1 + ringPulse * 2.5);
+        d.ring.material.opacity = 0.7 * (1 - ringPulse);
+      }
+    });
+
+    // Arrows are static — no per-frame animation needed
+
+    updateLabels();
+    renderer.render(scene, camera);
+  }
+
+  // ==========================================================================
+  // RESIZE HANDLING
+  // ==========================================================================
+  function onResize() {
+    const w = globeContainer.clientWidth;
+    const h = globeContainer.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', onResize);
+
+  // ==========================================================================
+  // BUTTON HANDLERS
+  // ==========================================================================
+  els.next.addEventListener('click', () => {
+    if (currentChapter >= CHAPTERS.length - 1) {
+      setChapter(0);
+    } else {
+      setChapter(currentChapter + 1);
+    }
+  });
+  els.prev.addEventListener('click', () => {
+    if (currentChapter > 0) setChapter(currentChapter - 1);
+  });
+
+  // Reset button — clears all edits
+  document.getElementById('reset-edits').addEventListener('click', () => {
+    if (confirm('Та бүх текст засварыг цэвэрлэхдээ итгэлтэй байна уу?')) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      setChapter(currentChapter);
+    }
+  });
+
+  // ==========================================================================
+  // KICKOFF
+  // ==========================================================================
+  // Build ALL markers, arrows, and labels ONCE (globe is unified now)
+  LOCATIONS.forEach(loc => {
+    const marker = createMarker(loc);
+    markersGroup.add(marker);
+
+    const labelEl = document.createElement('div');
+    labelEl.className = 'label';
+    labelEl.innerHTML = `<span class="label-name">${loc.name}</span><span class="label-detail">${loc.detail}</span>`;
+    labelsLayer.appendChild(labelEl);
+    activeLabels.push({
+      el: labelEl,
+      id: loc.id,
+      tier: loc.tier,
+      pos3d: latLngToVec3(loc.lat, loc.lng, GLOBE_RADIUS + 0.1),
+      isActive: true,
+      isDest: true,
+    });
+  });
+
+  ALL_ARCS.forEach(([fromId, toId, destTier]) => {
+    const from = LOC_MAP[fromId], to = LOC_MAP[toId];
+    if (!from || !to) return;
+    const arrow = createArrow(from, to, colorForTier(destTier).hex);
+    arrow.userData.destTier = destTier;
+    arcsGroup.add(arrow);
+  });
+
+  setChapter(0);
+  animate();
+  // Hide hint after a few seconds
+  setTimeout(() => { els.hint.classList.add('hidden'); }, 7000);
+  </script>
+</body>
+</html>
